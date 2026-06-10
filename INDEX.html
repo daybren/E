@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Missão Paramétrica 3D: Defesa Espacial</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Three.js (r128) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- OrbitControls -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Roboto:wght@400;500;700&display=swap');
+        
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: #020617;
+            color: #e2e8f0;
+            overflow: hidden;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        h1, h2, h3, .font-space {
+            font-family: 'Orbitron', sans-serif;
+        }
+
+        #app {
+            width: 1366px;
+            height: 768px;
+            position: relative;
+            background-color: #020617;
+            overflow: hidden;
+            box-shadow: 0 0 50px rgba(0,0,0,0.5);
+            border: 1px solid #1e293b;
+            display: flex;
+            flex-direction: row;
+        }
+
+        .vector-notation {
+            position: relative;
+            display: inline-block;
+            padding-top: 0.2em;
+        }
+
+        .vector-notation::before {
+            content: '→';
+            position: absolute;
+            top: -0.4em;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.8em;
+            line-height: 1;
+        }
+
+        #canvasContainer {
+            background: radial-gradient(circle at center, #0f172a 0%, #000000 100%);
+            cursor: grab;
+            overflow: hidden;
+            touch-action: none;
+            width: 100%;
+            height: 100%;
+        }
+        
+        #canvasContainer:active {
+            cursor: grabbing;
+        }
+
+        .input-param {
+            background: rgba(30, 41, 59, 0.8);
+            border: 1px solid #38bdf8;
+            color: #38bdf8;
+            text-align: center;
+            font-weight: bold;
+            transition: all 0.2s;
+            -moz-appearance: textfield;
+            cursor: text;
+        }
+        button {
+            cursor: pointer !important;
+            pointer-events: auto !important;
+        }
+        .input-param {
+            pointer-events: auto !important;
+        }
+        
+        .input-param::-webkit-outer-spin-button,
+        .input-param::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+
+        .input-param:focus {
+            outline: none;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+            background: rgba(15, 23, 42, 0.9);
+        }
+
+        @keyframes pop {
+            0% { transform: scale(0.8); opacity: 0; }
+            50% { transform: scale(1.1); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: pop 0.4s ease-out forwards;
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        
+        <!-- Tela Inicial -->
+        <div id="startScreen" class="absolute inset-0 flex flex-col items-center justify-center bg-slate-900/95 z-50 p-4">
+            <div class="max-w-3xl bg-slate-800 p-6 md:p-10 rounded-2xl shadow-[0_0_40px_rgba(56,189,248,0.2)] border border-slate-700 text-center">
+                <h1 class="text-3xl md:text-5xl font-bold text-sky-400 mb-4 font-space drop-shadow-lg">EQUAÇÕES PARAMÉTRICAS DA RETA</h1>
+                <p class="text-base md:text-lg mb-6 text-slate-300">
+                    Utilize os conceitos de Geometria Analítica Espacial para determinar o vetor diretor e definir a trajetória da reta que intercepta o ponto de destino.
+                </p>
+                
+                <div class="bg-slate-900 p-5 md:p-6 rounded-xl text-left mb-8 border border-slate-700 shadow-inner">
+                    <h2 class="text-lg md:text-xl text-sky-300 mb-3 font-space flex items-center">
+                        <span class="mr-2">📚</span> Fundamentos Matemáticos
+                    </h2>
+                    <p class="mb-3 text-sm md:text-base text-slate-300">A reta no espaço ℜ³ é definida por um ponto de referência <strong>P₀(x₀, y₀, z₀)</strong> e um Vetor Diretor <strong><span class="vector-notation">v</span> = (a, b, c)</strong>.</p>
+                    <div class="bg-slate-800 p-4 rounded border border-slate-600 font-mono text-sky-200 inline-block mb-3 shadow-md">
+                        x(t) = x₀ + <span class="text-amber-400">a</span> · t<br>
+                        y(t) = y₀ + <span class="text-amber-400">b</span> · t<br>
+                        z(t) = z₀ + <span class="text-amber-400">c</span> · t
+                    </div>
+                    <p class="text-sm md:text-base text-amber-300 bg-amber-900/20 p-3 rounded border border-amber-500/30">
+                        <strong>Cálculo do Vetor:</strong> Dados dois pontos P₁ e P₂, o vetor diretor é obtido por: <strong><span class="vector-notation">v</span> = P₂ - P₁</strong>.
+                    </p>
+                </div>
+
+                <button onclick="startGame()" style="position: relative; z-index: 100;" class="bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-500 hover:to-blue-500 text-white font-bold py-4 px-10 rounded-full text-xl md:text-2xl transition-all transform hover:scale-105 shadow-[0_0_20px_rgba(56,189,248,0.4)] font-space tracking-wide">
+                    INICIAR MISSÃO
+                </button>
+            </div>
+        </div>
+
+        <!-- Área 3D do Jogo (Canvas) -->
+        <div class="flex-1 h-full relative border-r border-slate-700 order-2 md:order-1">
+            <div class="absolute top-0 left-0 w-full flex justify-between items-center p-3 md:p-5 bg-gradient-to-b from-slate-900/90 to-transparent z-20 pointer-events-none">
+                <span class="text-lg md:text-2xl font-space font-bold text-sky-400 drop-shadow-md">Nível: <span id="levelDisplay" class="text-white">1</span></span>
+                <span class="text-lg md:text-2xl font-space font-bold text-green-400 drop-shadow-md">Pts: <span id="scoreDisplay" class="text-white">0</span></span>
+                <span class="text-lg md:text-2xl font-space font-bold text-red-400 drop-shadow-md">Vidas: <span id="livesDisplay" class="text-white">3</span></span>
+            </div>
+            
+            <div id="canvasContainer"></div>
+            
+            <!-- Controles/Legendas no Canvas -->
+            <div class="absolute bottom-4 left-4 text-white/80 text-xs md:text-sm font-mono pointer-events-none z-10 flex flex-col gap-2">
+                <span class="bg-black/70 backdrop-blur-sm px-3 py-2 rounded border border-slate-600 shadow-lg">🖱️ Arraste para girar a câmera</span>
+                <span class="bg-black/70 backdrop-blur-sm px-3 py-2 rounded border border-slate-600 shadow-lg flex items-center"><div class="w-3 h-3 rounded-full bg-red-500 mr-2 shadow-[0_0_5px_red]"></div> Eixo X (Vermelho)</span>
+                <span class="bg-black/70 backdrop-blur-sm px-3 py-2 rounded border border-slate-600 shadow-lg flex items-center"><div class="w-3 h-3 rounded-full bg-green-500 mr-2 shadow-[0_0_5px_green]"></div> Eixo Y (Verde)</span>
+                <span class="bg-black/70 backdrop-blur-sm px-3 py-2 rounded border border-slate-600 shadow-lg flex items-center"><div class="w-3 h-3 rounded-full bg-blue-500 mr-2 shadow-[0_0_5px_blue]"></div> Eixo Z (Azul)</span>
+            </div>
+            
+            <!-- Overlay de Mensagens do jogo -->
+            <div id="messageOverlay" class="absolute inset-0 flex items-center justify-center hidden pointer-events-none z-30 transition-opacity duration-300">
+                <div id="messageText" class="text-3xl md:text-6xl font-bold font-space text-center text-white drop-shadow-[0_0_15px_rgba(0,0,0,1)] px-8 py-6 rounded-2xl bg-black/60 backdrop-blur-md border border-white/20 transform transition-transform duration-300 scale-90">
+                    Alvo Atingido!
+                </div>
+            </div>
+        </div>
+
+        <!-- Painel de Controle Direito -->
+        <div class="w-[450px] h-full bg-slate-800 p-6 flex flex-col relative z-40 shadow-[-10px_0_30px_rgba(0,0,0,0.5)] overflow-y-auto">
+            
+            <h2 class="text-xl md:text-2xl font-space text-sky-400 mb-4 border-b border-slate-700 pb-3 flex items-center">
+                <span class="text-2xl mr-2">💻</span> Computador de Bordo
+            </h2>
+            
+            <!-- Problema Atual -->
+            <div class="bg-slate-900/80 p-4 md:p-5 rounded-xl border-2 border-sky-500 mb-6 shadow-[0_0_15px_rgba(56,189,248,0.3)]">
+                <h3 class="text-sky-400 font-bold mb-3 uppercase text-xs tracking-widest flex items-center">
+                    <span class="bg-sky-500/20 px-3 py-1 rounded-full border border-sky-500/50">🎯 MISSÃO ATUAL: EQUAÇÃO DA RETA</span>
+                </h3>
+                <div id="questionContent" class="text-slate-100 text-base md:text-lg leading-relaxed font-medium">
+                    <!-- Conteúdo injetado via JS -->
+                </div>
+            </div>
+
+            <p class="text-slate-400 text-sm mb-3">Insira o vetor diretor do laser <span class="text-amber-400 font-mono"><span class="vector-notation">v</span> = (a, b, c)</span>:</p>
+
+            <!-- Inputs das Equações Paramétricas -->
+            <div class="space-y-3 font-mono text-base md:text-lg bg-slate-900 p-4 md:p-5 rounded-xl border border-sky-900/50 shadow-inner">
+                
+                <div class="flex items-center">
+                    <span class="text-sky-400 w-12 text-right mr-2 font-bold">x(t)=</span>
+                    <span id="x0_display" class="text-white w-10 text-center bg-slate-800 rounded px-1 border border-slate-600">0</span>
+                    <span class="text-slate-500 mx-2">+</span>
+                    <input type="number" id="input_a" class="input-param flex-1 h-10 md:h-12 rounded text-xl min-w-0" placeholder="a" step="0.1">
+                    <span class="text-sky-400 ml-2 font-bold">· t</span>
+                </div>
+                
+                <div class="flex items-center">
+                    <span class="text-sky-400 w-12 text-right mr-2 font-bold">y(t)=</span>
+                    <span id="y0_display" class="text-white w-10 text-center bg-slate-800 rounded px-1 border border-slate-600">0</span>
+                    <span class="text-slate-500 mx-2">+</span>
+                    <input type="number" id="input_b" class="input-param flex-1 h-10 md:h-12 rounded text-xl min-w-0" placeholder="b" step="0.1">
+                    <span class="text-sky-400 ml-2 font-bold">· t</span>
+                </div>
+
+                <div class="flex items-center">
+                    <span class="text-sky-400 w-12 text-right mr-2 font-bold">z(t)=</span>
+                    <span id="z0_display" class="text-white w-10 text-center bg-slate-800 rounded px-1 border border-slate-600">0</span>
+                    <span class="text-slate-500 mx-2">+</span>
+                    <input type="number" id="input_c" class="input-param flex-1 h-10 md:h-12 rounded text-xl min-w-0" placeholder="c" step="0.1">
+                    <span class="text-sky-400 ml-2 font-bold">· t</span>
+                </div>
+            </div>
+
+            <!-- Botão de Tiro -->
+            <div class="mt-auto pt-6">
+                <button id="shootBtn" onclick="fireProjectile()" class="w-full bg-gradient-to-b from-red-500 to-red-700 hover:from-red-400 hover:to-red-600 text-white font-bold py-4 md:py-5 rounded-xl text-xl md:text-2xl transition-all shadow-[0_0_20px_rgba(220,38,38,0.6)] font-space uppercase tracking-widest disabled:opacity-50 disabled:cursor-not-allowed border-2 border-red-400/50 active:transform active:scale-95">
+                    FOGO!
+                </button>
+            </div>
+        </div>
+
+        <!-- Tela de Game Over -->
+        <div id="gameOverScreen" class="hidden absolute inset-0 flex items-center justify-center bg-slate-950/95 z-50 p-4">
+            <div class="max-w-md bg-slate-900 p-8 md:p-10 rounded-2xl shadow-[0_0_50px_rgba(220,38,38,0.3)] border border-red-600 text-center relative overflow-hidden">
+                <div class="absolute top-0 left-0 w-full h-2 bg-red-600"></div>
+                <h1 class="text-4xl md:text-5xl font-bold text-red-500 mb-3 font-space drop-shadow-[0_0_10px_rgba(220,38,38,0.8)]">FIM DE MISSÃO</h1>
+                <p class="text-lg md:text-xl text-slate-300 mb-6">A trajetória não foi calculada a tempo.</p>
+                
+            <div class="bg-slate-800 p-6 rounded-xl border border-slate-700 mb-8">
+                    <p class="text-sm text-slate-400 uppercase tracking-widest mb-1">Problemas Resolvidos</p>
+                    <p class="text-4xl text-sky-400 font-bold font-space drop-shadow-md" id="finalScore">0</p>
+                </div>
+                
+                <button onclick="resetGame()" class="w-full bg-slate-700 hover:bg-slate-600 text-white font-bold py-4 px-8 rounded-xl text-lg transition-all border border-slate-500 shadow-lg font-space flex items-center justify-center">
+                    <span class="mr-2">🔄</span> TENTAR NOVAMENTE
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Game State ---
+        let score = 0;
+        let lives = 3;
+        let level = 1;
+        let isAnimating = false;
+        
+        let pointA = { x: 0, y: 0, z: 0 };
+        let pointB = { x: 0, y: 0, z: 0 };
+        let correctVector = { a: 0, b: 0, c: 0 };
+
+        // --- Three.js Variables ---
+        let scene, camera, renderer, controls;
+        let spaceship, targetAsteroid;
+        let projectiles = [];
+        let particles = [];
+        let stars;
+
+        // Inicialização ao carregar a janela
+        window.onload = function() {
+            initThreeJS();
+            animate();
+        };
+
+        function initThreeJS() {
+            const container = document.getElementById('canvasContainer');
+            
+            // Scene setup
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x020617, 0.015);
+
+            // Camera setup
+            camera = new THREE.PerspectiveCamera(60, container.clientWidth / container.clientHeight, 0.1, 1000);
+            camera.position.set(15, 10, 15);
+
+            // Renderer setup
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            container.appendChild(renderer.domElement);
+
+            // OrbitControls
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.maxDistance = 50;
+
+            // Lights
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.3);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            dirLight.position.set(10, 20, 10);
+            scene.add(dirLight);
+
+            const pointLight = new THREE.PointLight(0x38bdf8, 1, 50);
+            pointLight.position.set(-10, -10, -10);
+            scene.add(pointLight);
+
+            // Axes Helper customizado (X vermelho, Y verde, Z azul)
+            const axesHelper = new THREE.AxesHelper(20);
+            // Tornando as linhas mais grossas não é suportado nativamente de forma fácil no r128 WebGL, 
+            // mas o AxesHelper padrão já serve como ótima referência.
+            scene.add(axesHelper);
+
+            // Grid Principal no plano XZ (Y=0)
+            const gridXZ = new THREE.GridHelper(40, 40, 0x334155, 0x0f172a);
+            gridXZ.material.opacity = 0.5;
+            gridXZ.material.transparent = true;
+            scene.add(gridXZ);
+
+            // Grid no plano XY (Z=0)
+            const gridXY = new THREE.GridHelper(40, 40, 0x334155, 0x0f172a);
+            gridXY.rotation.x = Math.PI / 2;
+            gridXY.material.opacity = 0.3;
+            gridXY.material.transparent = true;
+            scene.add(gridXY);
+
+            // Grid no plano YZ (X=0)
+            const gridYZ = new THREE.GridHelper(40, 40, 0x334155, 0x0f172a);
+            gridYZ.rotation.z = Math.PI / 2;
+            gridYZ.material.opacity = 0.3;
+            gridYZ.material.transparent = true;
+            scene.add(gridYZ);
+
+            // Background Stars
+            createStars();
+
+            // Handle Resize
+            window.addEventListener('resize', onWindowResize, false);
+        }
+
+        function createStars() {
+            const starsGeometry = new THREE.BufferGeometry();
+            const starsMaterial = new THREE.PointsMaterial({ color: 0xffffff, size: 0.1, transparent: true, opacity: 0.8 });
+            
+            const starsVertices = [];
+            for(let i = 0; i < 2000; i++) {
+                const x = THREE.MathUtils.randFloatSpread(200);
+                const y = THREE.MathUtils.randFloatSpread(200);
+                const z = THREE.MathUtils.randFloatSpread(200);
+                starsVertices.push(x, y, z);
+            }
+            
+            starsGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starsVertices, 3));
+            stars = new THREE.Points(starsGeometry, starsMaterial);
+            scene.add(stars);
+        }
+
+        function buildSpaceship() {
+            const shipGroup = new THREE.Group();
+
+            // Materiais
+            const bodyMat = new THREE.MeshPhongMaterial({ color: 0xe2e8f0, flatShading: true });
+            const accentMat = new THREE.MeshPhongMaterial({ color: 0x0284c7, flatShading: true }); // Azul
+            const glassMat = new THREE.MeshPhongMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.7, shininess: 100 });
+            const darkMat = new THREE.MeshPhongMaterial({ color: 0x333333, flatShading: true });
+            const fireMat = new THREE.MeshBasicMaterial({ color: 0xf97316 }); // Laranja
+
+            // 1. Fuselagem Central (Cilindro deitado ao longo do eixo Z)
+            const bodyGeo = new THREE.CylinderGeometry(0.6, 0.6, 3, 8);
+            bodyGeo.rotateX(Math.PI / 2); // Deita o cilindro no eixo Z
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            shipGroup.add(body);
+
+            // 2. Bico da Nave (Cone apontando para -Z)
+            const noseGeo = new THREE.ConeGeometry(0.6, 2, 8);
+            noseGeo.rotateX(-Math.PI / 2);
+            noseGeo.translate(0, 0, -2.5); // Move para a frente (-Z é a frente no lookAt)
+            const nose = new THREE.Mesh(noseGeo, accentMat);
+            shipGroup.add(nose);
+
+            // 3. Cabine / Vidro (Esfera esticada para não dar erro de versão)
+            const cockpitGeo = new THREE.SphereGeometry(0.5, 16, 16);
+            cockpitGeo.scale(1, 0.8, 2.5); // Estica no eixo Z e amassa no Y
+            cockpitGeo.translate(0, 0.5, -0.5); // Sobe um pouco e vai pra frente
+            const cockpit = new THREE.Mesh(cockpitGeo, glassMat);
+            shipGroup.add(cockpit);
+
+            // 4. Asas Principais (Geometria Customizada para parecer asa delta)
+            const wingShape = new THREE.Shape();
+            wingShape.moveTo(0, 0);
+            wingShape.lineTo(2.5, -1);
+            wingShape.lineTo(2.5, 1.5);
+            wingShape.lineTo(0, 2);
+            
+            const extrudeSettings = { depth: 0.2, bevelEnabled: false };
+            const wingGeo = new THREE.ExtrudeGeometry(wingShape, extrudeSettings);
+            
+            // Asa Direita
+            const wingR = new THREE.Mesh(wingGeo, accentMat);
+            wingR.rotation.x = Math.PI / 2;
+            wingR.position.set(0.5, 0, 0.5);
+            shipGroup.add(wingR);
+            
+            // Asa Esquerda
+            const wingL = new THREE.Mesh(wingGeo, accentMat);
+            wingL.rotation.x = Math.PI / 2;
+            wingL.rotation.y = Math.PI; // Vira pro outro lado
+            wingL.position.set(-0.5, 0, -0.5); // Ajusta posição pela rotação
+            shipGroup.add(wingL);
+
+            // 5. Propulsores (Atrás, em +Z)
+            const thrusterGeo = new THREE.CylinderGeometry(0.4, 0.5, 0.8, 8);
+            thrusterGeo.rotateX(Math.PI / 2);
+            thrusterGeo.translate(0, 0, 1.9);
+            const thruster = new THREE.Mesh(thrusterGeo, darkMat);
+            shipGroup.add(thruster);
+
+            // Fogo da Turbina
+            const fireGeo = new THREE.ConeGeometry(0.3, 1.5, 8);
+            fireGeo.rotateX(Math.PI / 2); // Fogo aponta para +Z (trás)
+            fireGeo.translate(0, 0, 2.8);
+            const fire = new THREE.Mesh(fireGeo, fireMat);
+            shipGroup.add(fire);
+
+            // Luz do Motor
+            const engineLight = new THREE.PointLight(0xf97316, 1, 5);
+            engineLight.position.set(0, 0, 2.5);
+            shipGroup.add(engineLight);
+
+            // Aumentar o tamanho geral para ficar imponente
+            shipGroup.scale.set(0.7, 0.7, 0.7);
+
+            return shipGroup;
+        }
+
+        function createAsteroid() {
+            // Asteroide com formas irregulares
+            const geometry = new THREE.DodecahedronGeometry(1.5, 1);
+            
+            // Bagunçar os vértices para parecer pedra
+            const positionAttribute = geometry.attributes.position;
+            for ( let i = 0; i < positionAttribute.count; i ++ ) {
+                const x = positionAttribute.getX(i);
+                const y = positionAttribute.getY(i);
+                const z = positionAttribute.getZ(i);
+                
+                // Aplica ruído simples
+                const noise = 1 + (Math.random() - 0.5) * 0.3;
+                positionAttribute.setXYZ(i, x * noise, y * noise, z * noise);
+            }
+            geometry.computeVertexNormals();
+
+            const material = new THREE.MeshStandardMaterial({ 
+                color: 0x888888, 
+                roughness: 0.9, 
+                metalness: 0.1,
+                flatShading: true
+            });
+            
+            const asteroid = new THREE.Mesh(geometry, material);
+            
+            // Adicionar contorno vermelho/alvo
+            const edges = new THREE.EdgesGeometry(geometry);
+            const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.5 }));
+            asteroid.add(line);
+            
+            return asteroid;
+        }
+
+        function startGame() {
+            document.getElementById('startScreen').classList.add('hidden');
+            score = 0;
+            lives = 3;
+            level = 1;
+            updateUI();
+            nextLevel();
+        }
+
+        function updateUI() {
+            document.getElementById('scoreDisplay').innerText = score;
+            document.getElementById('livesDisplay').innerText = lives;
+            document.getElementById('levelDisplay').innerText = level;
+        }
+
+        function getRandomCoord(min, max) {
+            let val = Math.floor(Math.random() * (max - min + 1)) + min;
+            return val === 0 ? 1 : val; // Evita zeros absolutos para não facilitar demais
+        }
+
+        function nextLevel() {
+            isAnimating = false;
+            document.getElementById('shootBtn').disabled = false;
+            document.getElementById('input_a').value = '';
+            document.getElementById('input_b').value = '';
+            document.getElementById('input_c').value = '';
+            
+            // Limpa cena anterior
+            if (spaceship) scene.remove(spaceship);
+            if (targetAsteroid) scene.remove(targetAsteroid);
+            projectiles.forEach(p => scene.remove(p));
+            projectiles = [];
+    
+            // Exemplos Reais da Apresentação do Professor
+            const exemplosProf = [
+                { a: {x: 2, y: 1, z: 4}, b: {x: 0, y: 2, z: 7} }, // Exemplo do Passo a Passo
+                { a: {x: 1, y: -2, z: 3}, v: {a: 4, b: 5, c: -1} } // Questão Prática 1
+            ];
+
+            // Define pontos baseados no nível
+            if (level === 1) {
+                pointA = exemplosProf[0].a;
+                pointB = exemplosProf[0].b;
+            } else if (level === 2) {
+                pointA = exemplosProf[1].a;
+                // Para o nível 2, como temos o vetor v=(4,5,-1), calculamos um B arbitrário
+                pointB = {
+                    x: pointA.x + exemplosProf[1].v.a,
+                    y: pointA.y + exemplosProf[1].v.b,
+                    z: pointA.z + exemplosProf[1].v.c
+                };
+            } else {
+                let distanceValid = false;
+                while(!distanceValid) {
+                    pointA = {
+                        x: getRandomCoord(-8, 8),
+                        y: getRandomCoord(-8, 8),
+                        z: getRandomCoord(-8, 8)
+                    };
+                    
+                    pointB = {
+                        x: getRandomCoord(-12, 12),
+                        y: getRandomCoord(-12, 12),
+                        z: getRandomCoord(-12, 12)
+                    };
+
+                    // Garante que o asteroide não nasça colado na nave
+                    let dx = pointB.x - pointA.x;
+                    let dy = pointB.y - pointA.y;
+                    let dz = pointB.z - pointA.z;
+                    let dist = Math.sqrt(dx*dx + dy*dy + dz*dz);
+                    
+                    if (dist > 8 && dist < 25) distanceValid = true;
+                }
+            }
+
+            // Vetor Diretor Correto (B - A)
+            correctVector = {
+                a: pointB.x - pointA.x,
+                b: pointB.y - pointA.y,
+                c: pointB.z - pointA.z
+            };
+
+            // Adiciona Nave e Asteroide na Cena
+            spaceship = buildSpaceship();
+            spaceship.position.set(pointA.x, pointA.y, pointA.z);
+            scene.add(spaceship);
+
+            targetAsteroid = createAsteroid();
+            targetAsteroid.position.set(pointB.x, pointB.y, pointB.z);
+            scene.add(targetAsteroid);
+
+            // FAZ A NAVE APONTAR PARA O ASTEROIDE
+            // Como construímos a frente da nave virada para -Z, o lookAt funciona perfeitamente!
+            spaceship.lookAt(targetAsteroid.position);
+
+            // Ajusta a câmera para ver ambos
+            const midX = (pointA.x + pointB.x) / 2;
+            const midY = (pointA.y + pointB.y) / 2;
+            const midZ = (pointA.z + pointB.z) / 2;
+            controls.target.set(midX, midY, midZ);
+            
+            // Move a câmera um pouco pra trás e pro lado para melhor visão
+            camera.position.set(pointA.x + 10, pointA.y + 10, pointA.z + 15);
+            controls.update();
+
+            // Atualiza UI de Valores Ponto A
+            document.getElementById('x0_display').innerText = pointA.x;
+            document.getElementById('y0_display').innerText = pointA.y;
+            document.getElementById('z0_display').innerText = pointA.z;
+
+            // Gera o texto do problema baseado no nível
+            generateQuestionText();
+        }
+
+        function generateQuestionText() {
+            const qBox = document.getElementById('questionContent');
+            let html = '';
+            
+            // Sorteia um tipo de questão baseado no nível ou aleatoriamente
+            let type = Math.floor(Math.random() * 4); 
+            if (level === 1) type = 0; 
+            if (level === 2) type = 3; 
+            if (level > 2 && level <= 4) type = Math.floor(Math.random() * 2);
+
+            switch(type) {
+                case 0: // Dois Pontos (Vetor P2 - P1)
+                    let subText = level === 1 ? "EXEMPLO DA AULA: " : "";
+                    html = `
+                        <div class="space-y-3">
+                            <p class="text-xs text-sky-400 font-bold tracking-widest uppercase">${subText}Vetor entre dois pontos</p>
+                            <div class="bg-slate-800/50 p-3 rounded border border-slate-700">
+                                <p class="text-sm text-slate-400">Ponto P₁: <strong>(${pointA.x}, ${pointA.y}, ${pointA.z})</strong></p>
+                                <p class="text-sm text-slate-400">Ponto P₂: <strong class="text-red-400">(${pointB.x}, ${pointB.y}, ${pointB.z})</strong></p>
+                            </div>
+                            <p class="text-sm leading-tight text-slate-200">Determine o vetor diretor <span class="vector-notation">v</span> tal que <span class="vector-notation">v</span> = P₂ - P₁.</p>
+                        </div>
+                    `;
+                    break;
+                
+                case 1: // Equação Simétrica
+                    html = `
+                        <div class="space-y-3">
+                            <p class="text-xs text-sky-400 font-bold tracking-widest uppercase">Tipo: Equação Simétrica</p>
+                            <p class="text-sm text-slate-200 leading-tight">Dada a reta r em sua forma simétrica:</p>
+                            <div class="bg-slate-800 p-3 rounded border border-sky-500/30 text-center font-mono text-lg text-sky-300">
+                                (x - ${pointA.x})/${correctVector.a} = (y - ${pointA.y})/${correctVector.b} = (z - ${pointA.z})/${correctVector.c}
+                            </div>
+                            <p class="text-xs text-slate-400 italic">Identifique o vetor diretor <span class="vector-notation">v</span> = (a, b, c) a partir dos denominadores.</p>
+                        </div>
+                    `;
+                    break;
+
+                case 2: // Proporcionalidade (Vetor Paralelo)
+                    let k = (Math.random() > 0.5) ? 2 : -1;
+                    html = `
+                        <div class="space-y-3">
+                            <p class="text-xs text-sky-400 font-bold tracking-widest uppercase">Tipo: Paralelismo</p>
+                            <p class="text-sm text-slate-200 leading-tight">Determine o vetor diretor <span class="vector-notation">v</span> que seja paralelo ao vetor auxiliar <span class="vector-notation">u</span>:</p>
+                            <div class="bg-slate-800 p-3 rounded border border-amber-500/30 text-center font-mono text-lg text-amber-300">
+                                <span class="vector-notation">u</span> = (${correctVector.a * k}, ${correctVector.b * k}, ${correctVector.c * k})
+                            </div>
+                            <p class="text-xs text-slate-400 italic">Utilize a relação <span class="vector-notation">v</span> = <span class="vector-notation">u</span> / ${k} para encontrar a solução.</p>
+                        </div>
+                    `;
+                    break;
+
+                case 3: // Ponto e Vetor Diretor Direto
+                    let subTextV = level === 2 ? "EXEMPLO DA AULA: " : "";
+                    html = `
+                        <div class="space-y-3">
+                            <p class="text-xs text-sky-400 font-bold tracking-widest uppercase">${subTextV}Vetor Diretor</p>
+                            <p class="text-sm text-slate-200 leading-tight">Determine as equações paramétricas da reta que passa pelo ponto <strong>P₀(${pointA.x}, ${pointA.y}, ${pointA.z})</strong> com vetor diretor:</p>
+                            <div class="bg-slate-800 p-3 rounded border border-green-500/30 text-center font-mono text-lg text-green-400">
+                                <span class="vector-notation">v</span> = (${correctVector.a}, ${correctVector.b}, ${correctVector.c})
+                            </div>
+                            <p class="text-xs text-slate-400 italic">Insira os componentes (a, b, c) do vetor no computador de bordo.</p>
+                        </div>
+                    `;
+                    break;
+            }
+            
+            qBox.innerHTML = html;
+        }
+
+        function fireProjectile() {
+            if (isAnimating) return;
+            
+            const a_val = parseFloat(document.getElementById('input_a').value);
+            const b_val = parseFloat(document.getElementById('input_b').value);
+            const c_val = parseFloat(document.getElementById('input_c').value);
+
+            if (isNaN(a_val) || isNaN(b_val) || isNaN(c_val)) {
+                showMessage("Insira todos os valores!", false);
+                return;
+            }
+
+            isAnimating = true;
+            document.getElementById('shootBtn').disabled = true;
+
+            const userVector = new THREE.Vector3(a_val, b_val, c_val);
+            const length = userVector.length();
+
+            if (length === 0) {
+                showMessage("Vetor Nulo!", false);
+                resetTurn();
+                return;
+            }
+
+            // Normaliza para desenhar a trajetória uniformemente
+            userVector.normalize();
+
+            // Cria o Laser (Cilindro esticado)
+            const laserGeo = new THREE.CylinderGeometry(0.1, 0.1, 2, 8);
+            laserGeo.rotateX(Math.PI / 2);
+            const laserMat = new THREE.MeshBasicMaterial({ color: 0x00ff00 }); // Laser verde brilhante
+            const laser = new THREE.Mesh(laserGeo, laserMat);
+            
+            // Adiciona brilho ao laser
+            const laserLight = new THREE.PointLight(0x00ff00, 1, 10);
+            laser.add(laserLight);
+
+            // Posição inicial no bico da nave
+            laser.position.set(pointA.x, pointA.y, pointA.z);
+            
+            // Faz o laser apontar na direção que o usuário digitou
+            const targetPos = new THREE.Vector3(
+                pointA.x + userVector.x, 
+                pointA.y + userVector.y, 
+                pointA.z + userVector.z
+            );
+            laser.lookAt(targetPos);
+
+            scene.add(laser);
+            projectiles.push(laser);
+
+            // Animação do disparo
+            let t = 0;
+            const speed = 0.5;
+            const maxDistance = 40; // Distância máxima antes de sumir
+
+            function animateShot() {
+                t += speed;
+                
+                laser.position.x = pointA.x + userVector.x * t;
+                laser.position.y = pointA.y + userVector.y * t;
+                laser.position.z = pointA.z + userVector.z * t;
+
+                // Verifica colisão com o Asteroide
+                const distToTarget = laser.position.distanceTo(new THREE.Vector3(pointB.x, pointB.y, pointB.z));
+                
+                if (distToTarget < 2.0) { // Raio de colisão
+                    handleHit();
+                    return;
+                }
+
+                if (t > maxDistance) {
+                    handleMiss();
+                    return;
+                }
+
+                requestAnimationFrame(animateShot);
+            }
+
+            // Pequeno tranco na nave ao atirar
+            spaceship.position.sub(userVector.clone().multiplyScalar(0.5));
+            setTimeout(() => {
+                spaceship.position.set(pointA.x, pointA.y, pointA.z);
+            }, 100);
+
+            animateShot();
+        }
+
+        function handleHit() {
+            createExplosion(pointB.x, pointB.y, pointB.z);
+            scene.remove(targetAsteroid);
+            projectiles.forEach(p => scene.remove(p));
+            
+            score += 100 * level;
+            level++;
+            updateUI();
+            
+            showMessage("ALVO DESTRUÍDO!", true);
+            
+            setTimeout(() => {
+                hideMessage();
+                nextLevel();
+            }, 2500);
+        }
+
+        function handleMiss() {
+            lives--;
+            updateUI();
+            
+            if (lives <= 0) {
+                gameOver();
+            } else {
+                showMessage("Errou! Recalcule.", false);
+                setTimeout(() => {
+                    hideMessage();
+                    resetTurn();
+                }, 2000);
+            }
+        }
+
+        function resetTurn() {
+            projectiles.forEach(p => scene.remove(p));
+            projectiles = [];
+            isAnimating = false;
+            document.getElementById('shootBtn').disabled = false;
+        }
+
+        function createExplosion(x, y, z) {
+            const particleCount = 100;
+            const geometry = new THREE.BufferGeometry();
+            const material = new THREE.PointsMaterial({
+                color: 0xffaa00,
+                size: 0.5,
+                transparent: true,
+                opacity: 1
+            });
+
+            const positions = [];
+            const velocities = [];
+
+            for (let i = 0; i < particleCount; i++) {
+                positions.push(x, y, z);
+                
+                // Velocidade de expansão aleatória (esférica)
+                const phi = Math.acos( -1 + ( 2 * i ) / particleCount );
+                const theta = Math.sqrt( particleCount * Math.PI ) * phi;
+                
+                const vx = Math.cos(theta) * Math.sin(phi) * (Math.random() * 0.5 + 0.2);
+                const vy = Math.sin(theta) * Math.sin(phi) * (Math.random() * 0.5 + 0.2);
+                const vz = Math.cos(phi) * (Math.random() * 0.5 + 0.2);
+
+                velocities.push({x: vx, y: vy, z: vz});
+            }
+
+            geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+            const particleSystem = new THREE.Points(geometry, material);
+            scene.add(particleSystem);
+            
+            particles.push({
+                system: particleSystem,
+                velocities: velocities,
+                life: 1.0
+            });
+        }
+
+        function showMessage(text, isSuccess) {
+            const overlay = document.getElementById('messageOverlay');
+            const msgBox = document.getElementById('messageText');
+            
+            msgBox.innerText = text;
+            
+            if (isSuccess) {
+                msgBox.className = "text-3xl md:text-6xl font-bold font-space text-center text-white drop-shadow-[0_0_15px_rgba(34,197,94,0.8)] px-8 py-6 rounded-2xl bg-green-900/80 backdrop-blur-md border border-green-500 transform transition-transform duration-300 scale-100";
+            } else {
+                msgBox.className = "text-3xl md:text-6xl font-bold font-space text-center text-white drop-shadow-[0_0_15px_rgba(239,68,68,0.8)] px-8 py-6 rounded-2xl bg-red-900/80 backdrop-blur-md border border-red-500 transform transition-transform duration-300 scale-100";
+            }
+            
+            overlay.classList.remove('hidden');
+        }
+
+        function hideMessage() {
+            document.getElementById('messageOverlay').classList.add('hidden');
+            document.getElementById('messageText').classList.remove('scale-100');
+            document.getElementById('messageText').classList.add('scale-90');
+        }
+
+        function gameOver() {
+            document.getElementById('gameOverScreen').classList.remove('hidden');
+            document.getElementById('finalScore').innerText = score;
+        }
+
+        function resetGame() {
+            document.getElementById('gameOverScreen').classList.add('hidden');
+            score = 0;
+            lives = 3;
+            level = 1;
+            updateUI();
+            nextLevel();
+        }
+
+        function onWindowResize() {
+            if(!camera || !renderer) return;
+            const container = document.getElementById('canvasContainer');
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Rotação suave do Asteroide
+            if (targetAsteroid && !isAnimating) {
+                targetAsteroid.rotation.x += 0.005;
+                targetAsteroid.rotation.y += 0.01;
+            }
+
+            // Rotação lenta do fundo de estrelas
+            if (stars) {
+                stars.rotation.y += 0.0002;
+            }
+
+            // Animação de Partículas (Explosão)
+            for (let i = particles.length - 1; i >= 0; i--) {
+                let p = particles[i];
+                p.life -= 0.02;
+                
+                if (p.life <= 0) {
+                    scene.remove(p.system);
+                    particles.splice(i, 1);
+                } else {
+                    const positions = p.system.geometry.attributes.position.array;
+                    for(let j = 0; j < p.velocities.length; j++) {
+                        positions[j*3] += p.velocities[j].x;
+                        positions[j*3+1] += p.velocities[j].y;
+                        positions[j*3+2] += p.velocities[j].z;
+                    }
+                    p.system.geometry.attributes.position.needsUpdate = true;
+                    p.system.material.opacity = p.life;
+                }
+            }
+
+            if(controls) controls.update();
+            if(renderer && scene && camera) renderer.render(scene, camera);
+        }
+    </script>
+</body>
+</html>
